@@ -38,16 +38,25 @@ export interface OmdbMovieDetail {
   Error?: string;
 }
 
-export async function searchMovies(query: string): Promise<OmdbSearchResult[]> {
-  if (!query.trim()) return [];
+export interface SearchMoviesResult {
+  movies: OmdbSearchResult[];
+  totalResults: number;
+}
 
+export async function searchMovies(query: string, page = 1, year?: string): Promise<SearchMoviesResult> {
+  if (!query.trim()) return { movies: [], totalResults: 0 };
+
+  const yearParam = year ? `&y=${year}` : '';
   const res = await fetch(
-    `${OMDB_BASE_URL}?apikey=${OMDB_API_KEY}&s=${encodeURIComponent(query)}&type=movie`
+    `${OMDB_BASE_URL}?apikey=${OMDB_API_KEY}&s=${encodeURIComponent(query)}&type=movie&page=${page}${yearParam}`
   );
   const data: OmdbSearchResponse = await res.json();
 
-  if (data.Response === 'False') return [];
-  return data.Search ?? [];
+  if (data.Response === 'False') return { movies: [], totalResults: 0 };
+  return {
+    movies: data.Search ?? [],
+    totalResults: parseInt(data.totalResults ?? '0', 10),
+  };
 }
 
 export async function getMovieDetail(imdbId: string): Promise<OmdbMovieDetail | null> {

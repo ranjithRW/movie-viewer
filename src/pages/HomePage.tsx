@@ -7,11 +7,18 @@ import MovieCard from '../components/MovieCard';
 import SkeletonCard from '../components/SkeletonCard';
 import { Film } from 'lucide-react';
 
+const CURRENT_YEAR = new Date().getFullYear();
+const YEARS = Array.from({ length: CURRENT_YEAR - 1887 }, (_, i) => String(CURRENT_YEAR - i));
+
 export default function HomePage() {
   const [query, setQuery] = useState('');
+  const [year, setYear] = useState('');
   const [movies, setMovies] = useState<OmdbSearchResult[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [searched, setSearched] = useState(false);
+  const [page, setPage] = useState(1);
+  const [totalResults, setTotalResults] = useState(0);
 
   const debouncedQuery = useDebounce(query, 400);
 
@@ -19,15 +26,19 @@ export default function HomePage() {
     if (!debouncedQuery.trim()) {
       setMovies([]);
       setSearched(false);
+      setPage(1);
+      setTotalResults(0);
       return;
     }
 
     let cancelled = false;
     setLoading(true);
+    setPage(1);
 
-    searchMovies(debouncedQuery).then((results) => {
+    searchMovies(debouncedQuery, 1, year || undefined).then(({ movies: results, totalResults: total }) => {
       if (cancelled) return;
       setMovies(results);
+      setTotalResults(total);
       setLoading(false);
       setSearched(true);
     });
@@ -35,7 +46,17 @@ export default function HomePage() {
     return () => {
       cancelled = true;
     };
-  }, [debouncedQuery]);
+  }, [debouncedQuery, year]);
+
+  const handleLoadMore = () => {
+    const nextPage = page + 1;
+    setLoadingMore(true);
+    searchMovies(debouncedQuery, nextPage, year || undefined).then(({ movies: more }) => {
+      setMovies((prev) => [...prev, ...more]);
+      setPage(nextPage);
+      setLoadingMore(false);
+    });
+  };
 
   return (
     <div className="min-h-screen bg-black">
@@ -57,6 +78,27 @@ export default function HomePage() {
           </p>
 
           <SearchBar query={query} onChange={setQuery} />
+
+          <div className="flex items-center gap-3">
+            <select
+              value={year}
+              onChange={(e) => setYear(e.target.value)}
+              className="rounded-lg border border-zinc-700/50 bg-zinc-900/80 px-4 py-2.5 text-sm text-white backdrop-blur-sm transition-all focus:border-red-500/50 focus:outline-none focus:ring-2 focus:ring-red-500/20"
+            >
+              <option value="">All Years</option>
+              {YEARS.map((y) => (
+                <option key={y} value={y}>{y}</option>
+              ))}
+            </select>
+            {year && (
+              <button
+                onClick={() => setYear('')}
+                className="text-xs text-zinc-500 transition-colors hover:text-red-400"
+              >
+                Clear
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -73,13 +115,24 @@ export default function HomePage() {
         {!loading && movies.length > 0 && (
           <>
             <p className="mb-6 text-sm text-zinc-500">
-              Found {movies.length} result{movies.length !== 1 ? 's' : ''} for &ldquo;{debouncedQuery}&rdquo;
+              Showing {movies.length} of {totalResults} result{totalResults !== 1 ? 's' : ''} for &ldquo;{debouncedQuery}&rdquo;
             </p>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
               {movies.map((movie) => (
                 <MovieCard key={movie.imdbID} movie={movie} />
               ))}
             </div>
+            {movies.length < totalResults && (
+              <div className="mt-8 flex justify-center">
+                <button
+                  onClick={handleLoadMore}
+                  disabled={loadingMore}
+                  className="rounded-full border border-zinc-700 bg-zinc-900 px-8 py-2.5 text-sm text-zinc-300 transition-all hover:border-red-500/50 hover:text-white disabled:opacity-50"
+                >
+                  {loadingMore ? 'Loading...' : `Load More (${totalResults - movies.length} remaining)`}
+                </button>
+              </div>
+            )}
           </>
         )}
 
