@@ -78,6 +78,7 @@ export default function MovieDetailPage() {
             className="h-full w-full border-0"
             style={{ minHeight: '100vh' }}
             allowFullScreen
+            sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
             onLoad={() => setIframeLoading(false)}
             title={movie.Title}
           />
